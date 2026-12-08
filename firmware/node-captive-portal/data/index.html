@@ -1,0 +1,309 @@
+<!doctype html>
+<html lang="ne">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Netra</title>
+    <style>
+      * {
+        box-sizing: border-box;
+      }
+      body {
+        margin: 0;
+        min-height: 100vh;
+        padding: 1rem;
+        font-family: system-ui, sans-serif;
+        background: #fff;
+        color: #111;
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+      }
+      #lang {
+        align-self: flex-end;
+        padding: 0.5rem 1rem;
+        font-size: 1rem;
+        border: 2px solid #111;
+        background: #fff;
+        border-radius: 8px;
+      }
+      main {
+        width: 100%;
+        max-width: 420px;
+        text-align: center;
+        margin: auto 0;
+      }
+      h1 {
+        font-size: 1.6rem;
+        margin: 1rem 0 0.5rem;
+      }
+      p {
+        font-size: 1.1rem;
+        margin: 0.5rem 0 1.25rem;
+      }
+      #help {
+        width: 100%;
+        padding: 2.5rem 1rem;
+        font-size: 2rem;
+        font-weight: 700;
+        color: #fff;
+        background: #d00000;
+        border: 0;
+        border-radius: 16px;
+      }
+      #help:disabled {
+        background: #888;
+      }
+      #status {
+        min-height: 1.5rem;
+        margin-top: 1rem;
+        font-size: 1.1rem;
+      }
+      .err {
+        color: #d00000;
+        font-weight: 600;
+      }
+      .ok {
+        color: #0a7d2c;
+        font-weight: 600;
+      }
+      .hidden {
+        display: none;
+      }
+      #phone-box {
+        margin-top: 1.5rem;
+        padding-top: 1rem;
+        border-top: 1px solid #ccc;
+      }
+      input {
+        width: 100%;
+        padding: 0.9rem;
+        font-size: 1.2rem;
+        margin: 0.5rem 0;
+        border: 2px solid #111;
+        border-radius: 8px;
+      }
+      #phone-send {
+        width: 100%;
+        padding: 0.9rem;
+        font-size: 1.1rem;
+        border: 2px solid #111;
+        background: #fff;
+        border-radius: 8px;
+      }
+    </style>
+  </head>
+  <body>
+    <button id="lang" type="button"></button>
+
+    <main>
+      <div id="ask">
+        <h1 data-t="title"></h1>
+        <p data-t="hint"></p>
+        <button id="help" type="button" data-t="btn"></button>
+      </div>
+
+      <div id="status"></div>
+
+      <div id="phone-box" class="hidden">
+        <p data-t="phoneHint"></p>
+        <input
+          id="phone"
+          type="tel"
+          inputmode="tel"
+          maxlength="20"
+          data-tp="phonePh"
+        />
+        <button id="phone-send" type="button" data-t="phoneBtn"></button>
+        <div id="phone-status"></div>
+      </div>
+    </main>
+
+    <script>
+      var T = {
+        ne: {
+          title: "तपाईंलाई सहायता चाहिन्छ?",
+          hint: "तलको बटन थिच्नुहोस्। उद्धार टोलीलाई खबर जानेछ।",
+          btn: "सहायता चाहियो",
+          sending: "पठाउँदै...",
+          sent: "तपाईंको अनुरोध प्राप्त भयो। सुरक्षित ठाउँमा रहनुहोस्।",
+          failed: "पठाउन सकेन। फेरि प्रयास गर्नुहोस्।",
+          retry: "फेरि प्रयास गर्नुहोस्",
+          loc: "तपाईंको स्थान पनि पठाइयो।",
+          phoneHint:
+            "उद्धारकर्ताले सम्पर्क गर्न सकून् भनी फोन नम्बर दिनुहोस् (ऐच्छिक)।",
+          phonePh: "फोन नम्बर",
+          phoneBtn: "नम्बर पठाउनुहोस्",
+          phoneOk: "नम्बर पठाइयो।",
+          phoneFail: "नम्बर पठाउन सकेन।",
+          lang: "English",
+        },
+        en: {
+          title: "Do you need help?",
+          hint: "Press the button below. The rescue team will be notified.",
+          btn: "I NEED HELP",
+          sending: "Sending...",
+          sent: "Your request was received. Stay in a safe place.",
+          failed: "Could not send. Please try again.",
+          retry: "Try again",
+          loc: "Your location was sent too.",
+          phoneHint:
+            "Add your phone number so rescuers can contact you (optional).",
+          phonePh: "Phone number",
+          phoneBtn: "Send number",
+          phoneOk: "Number sent.",
+          phoneFail: "Could not send the number.",
+          lang: "नेपाली",
+        },
+      };
+
+      var lang = "ne";
+      try {
+        lang = localStorage.getItem("lang") || "ne";
+      } catch (e) {}
+
+      var $ = function (id) {
+        return document.getElementById(id);
+      };
+      var reqId = null;
+      var state = "idle"; // idle | sending | sent | failed
+      var locSent = false;
+      var phoneState = ""; // "" | ok | fail
+
+      function render() {
+        var t = T[lang];
+        document.documentElement.lang = lang;
+        document.querySelectorAll("[data-t]").forEach(function (el) {
+          el.textContent = t[el.dataset.t];
+        });
+        document.querySelectorAll("[data-tp]").forEach(function (el) {
+          el.placeholder = t[el.dataset.tp];
+        });
+        $("lang").textContent = t.lang;
+
+        var s = $("status");
+        s.className = "";
+        if (state === "sending") {
+          s.textContent = t.sending;
+        } else if (state === "sent") {
+          s.className = "ok";
+          s.textContent = t.sent + (locSent ? " " + t.loc : "");
+        } else if (state === "failed") {
+          s.className = "err";
+          s.textContent = t.failed;
+          $("help").textContent = t.retry;
+        } else {
+          s.textContent = "";
+        }
+
+        $("help").disabled = state === "sending" || state === "sent";
+        $("phone-box").className = state === "sent" ? "" : "hidden";
+
+        var ps = $("phone-status");
+        ps.className =
+          phoneState === "ok" ? "ok" : phoneState === "fail" ? "err" : "";
+        ps.textContent =
+          phoneState === "ok"
+            ? t.phoneOk
+            : phoneState === "fail"
+              ? t.phoneFail
+              : "";
+      }
+
+      function post(path, data) {
+        return fetch(path, {
+          method: "POST",
+          body: new URLSearchParams(data),
+        }).then(function (r) {
+          if (!r.ok) throw new Error(r.status);
+          return r.json();
+        });
+      }
+
+      // Always resolves: {lat,lng,acc} or {err}. Never blocks the help request.
+      function getPos() {
+        return new Promise(function (resolve) {
+          if (!navigator.geolocation) {
+            resolve({ err: "unsupported" });
+            return;
+          }
+          navigator.geolocation.getCurrentPosition(
+            function (p) {
+              resolve({
+                lat: p.coords.latitude,
+                lng: p.coords.longitude,
+                acc: Math.round(p.coords.accuracy),
+              });
+            },
+            function (e) {
+              resolve({ err: e.code });
+            }, // 1 denied, 2 unavailable, 3 timeout
+            { enableHighAccuracy: true, timeout: 10000, maximumAge: 0 },
+          );
+        });
+      }
+
+      function sendHelp() {
+        if (state === "sending" || state === "sent") return;
+        state = "sending";
+        render();
+
+        var locP = getPos(); // start location request right away
+        post("/help", {})
+          .then(function (r) {
+            reqId = r.id;
+            state = "sent";
+            render();
+            return locP.then(function (pos) {
+              var d = { id: reqId };
+              if (pos.err !== undefined) d.err = pos.err;
+              else {
+                d.lat = pos.lat;
+                d.lng = pos.lng;
+                d.acc = pos.acc;
+              }
+              return post("/help/update", d).then(function () {
+                if (pos.err === undefined) {
+                  locSent = true;
+                  render();
+                }
+              });
+            });
+          })
+          .catch(function () {
+            if (!reqId) {
+              state = "failed";
+              render();
+            } // only a failed /help counts as failure
+          });
+      }
+
+      function sendPhone() {
+        var v = $("phone").value.trim();
+        if (!v || !reqId) return;
+        post("/help/update", { id: reqId, phone: v })
+          .then(function () {
+            phoneState = "ok";
+            render();
+          })
+          .catch(function () {
+            phoneState = "fail";
+            render();
+          });
+      }
+
+      $("help").addEventListener("click", sendHelp);
+      $("phone-send").addEventListener("click", sendPhone);
+      $("lang").addEventListener("click", function () {
+        lang = lang === "ne" ? "en" : "ne";
+        try {
+          localStorage.setItem("lang", lang);
+        } catch (e) {}
+        if (state === "failed") $("help").textContent = T[lang].retry;
+        render();
+      });
+
+      render();
+    </script>
+  </body>
+</html>
