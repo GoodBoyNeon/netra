@@ -1,10 +1,11 @@
 # NETRA
 
+Project for SAMB Annual Day - 2083 (Science Exhibition)
+
 ## File Structure
 
 ```
-sainik-flood-warning/
-├── README.md
+netra/
 ├── docs/                     # proposal PDF, architecture diagram, wiring notes
 ├── shared/                   # the contract all modules agree on
 │   ├── reading.schema.json   # sensor reading format
@@ -16,7 +17,7 @@ sainik-flood-warning/
 │   │   ├── include/config.h
 │   │   ├── lib/              # sensors/, siren/, sms/, comms/
 │   │   └── src/main.cpp
-│   └── node-hotspot/         # PlatformIO: Wi-Fi AP + captive portal + help form
+│   └── node-captive-portal/  # PlatformIO: Wi-Fi AP + captive portal + help form
 │       ├── platformio.ini
 │       ├── data/             # portal HTML/CSS/JS (LittleFS)
 │       └── src/main.cpp
@@ -29,5 +30,6 @@ sainik-flood-warning/
 ├── server/                   # glue: receives readings, runs model, triggers alerts
 │   └── ...                   # imports ai/src for inference
 ├── dashboard/                # website (reads from server)
-└── tools/                    # fake sensor feeder, serial logger, test scripts
+├── tools/                    # fake sensor feeder, serial logger, test scripts
+└── README.md
 ```
