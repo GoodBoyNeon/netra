@@ -1,10 +1,12 @@
 "use client";
 
-import { useEffect, useMemo, useState } from "react";
+import SainikImg from "../../assets/sainik.png";
+import Image from "next/image";
+
+import { useEffect, useState } from "react";
 import {
   Activity,
   AlertTriangle,
-  ArrowDownRight,
   ArrowUpRight,
   Bell,
   Check,
@@ -18,87 +20,9 @@ import {
   Waves,
   X,
 } from "lucide-react";
-import { EvacuationRequest, Language, RequestStatus } from "@/lib/types";
+import { EvacuationRequest, Language, Reading, RequestStatus } from "@/lib/types";
+import { useDashboard } from "@/lib/useDashboard";
 import { tx, formatDigits } from "@/lib/utils";
-
-const initialRequests: EvacuationRequest[] = [
-  {
-    id: 1,
-    location: "Riverside East · Zone 4",
-    contact: "+1 (415) 555-0182",
-    people: 4,
-    time: "2 min ago",
-    status: "Pending",
-  },
-  {
-    id: 2,
-    location: "Mill Creek · Zone 2",
-    contact: "+1 (415) 555-0147",
-    people: 2,
-    time: "8 min ago",
-    status: "Pending",
-  },
-  {
-    id: 3,
-    location: "Lowland Park · Zone 7",
-    people: 6,
-    time: "14 min ago",
-    status: "Pending",
-  },
-  {
-    id: 4,
-    location: "Old Town · Zone 3",
-    people: 1,
-    time: "21 min ago",
-    status: "Pending",
-  },
-  {
-    id: 5,
-    location: "Harbor Road · Zone 1",
-    contact: "+1 (415) 555-0129",
-    people: 3,
-    time: "32 min ago",
-    status: "Dispatched",
-  },
-];
-
-const series = {
-  "Water level 01": {
-    current: "4.82",
-    unit: "m",
-    change: "+0.34 m",
-    rising: true,
-    color: "blue",
-    points: [
-      30, 28, 34, 32, 42, 38, 48, 43, 52, 48, 61, 57, 68, 63, 77, 70, 84, 80,
-      93,
-    ],
-  },
-  "Water level 02": {
-    current: "3.16",
-    unit: "m",
-    change: "+0.18 m",
-    rising: true,
-    color: "orange",
-    points: [
-      32, 35, 30, 38, 36, 43, 40, 48, 42, 53, 50, 58, 55, 64, 61, 72, 69, 77,
-      82,
-    ],
-  },
-  "Water flow · Main channel": {
-    current: "286",
-    unit: "m³/s",
-    change: "−12 m³/s",
-    rising: false,
-    color: "blue",
-    points: [
-      78, 72, 75, 68, 73, 65, 70, 59, 62, 55, 61, 50, 54, 48, 52, 43, 47, 40,
-      36,
-    ],
-  },
-};
-
-type SeriesName = keyof typeof series;
 
 function Sparkline({
   points,
@@ -156,27 +80,25 @@ function Sparkline({
 
 function LevelChart({
   title,
-  name,
+  id,
+  values,
+  max,
+  unit,
+  color,
   icon: Icon,
   language,
 }: {
   title: string;
-  name: SeriesName;
+  id: string;
+  values: number[];
+  max: number;
+  unit: string;
+  color: "blue" | "orange";
   icon: typeof Droplets;
   language: Language;
 }) {
-  const metric = series[name];
-  const localizedName =
-    language === "ne"
-      ? (
-          {
-            "Water level 01": "पानीको सतह · ०१",
-            "Water level 02": "पानीको सतह · ०२",
-            "Water flow · Main channel": "पानीको बहाव · मुख्य नहर",
-          } as unknown as Record<SeriesName, string>
-        )[name]
-      : name;
-  const location = localizedName.split("·")[1].trim();
+  const latest = values.at(-1);
+  const points = values.map((v) => Math.min(100, Math.max(0, (v / max) * 100)));
   return (
     <section className="chart-card" aria-label={tx(language, title)}>
       <div className="chart-head">
@@ -185,132 +107,75 @@ function LevelChart({
         </div>
         <div className="chart-title">
           <h3>{tx(language, title)}</h3>
-          <span>
-            {tx(language, "Live gauge")} · {location}
-          </span>
+          <span>{tx(language, "Live gauge")}</span>
         </div>
-        <button
-          className="icon-button"
-          aria-label={`${tx(language, "More options for")} ${tx(language, title)}`}
-        >
-          <ChevronDown size={16} />
-        </button>
       </div>
       <div className="chart-reading">
         <strong>
-          {formatDigits(metric.current, language)}
-          <small>
-            {" "}
-            {language === "ne"
-              ? metric.unit === "m"
-                ? "मि."
-                : "घनमि./से."
-              : metric.unit}
-          </small>
+          {latest === undefined
+            ? "—"
+            : formatDigits(latest.toFixed(unit === "%" ? 0 : 1), language)}
+          <small> {unit}</small>
         </strong>
-        <span className={metric.rising ? "trend rising" : "trend falling"}>
-          {metric.rising ? (
-            <ArrowUpRight size={14} />
-          ) : (
-            <ArrowDownRight size={14} />
-          )}{" "}
-          {language === "ne"
-            ? (
-                {
-                  "+0.34 m": "+०.३४ मि.",
-                  "+0.18 m": "+०.१८ मि.",
-                  "−12 m³/s": "−१२ घनमि./से.",
-                } as Record<string, string>
-              )[metric.change]
-            : metric.change}
-        </span>
       </div>
       <div className="chart-plot">
         <div className="chart-grid">
-          <span>{language === "ne" ? "६ मि." : "6m"}</span>
-          <span>{language === "ne" ? "४ मि." : "4m"}</span>
-          <span>{language === "ne" ? "२ मि." : "2m"}</span>
-          <span>{language === "ne" ? "०" : "0"}</span>
+          {[1, 2 / 3, 1 / 3, 0].map((f) => (
+            <span key={f}>{formatDigits(Math.round(max * f), language)}</span>
+          ))}
         </div>
-        <Sparkline
-          points={metric.points}
-          color={metric.color as "blue" | "orange"}
-          id={name.replaceAll(" ", "-").replaceAll("·", "")}
-          language={language}
-        />
-        <div className="chart-times">
-          <span>{language === "ne" ? "०६:००" : "06:00"}</span>
-          <span>{language === "ne" ? "०९:००" : "09:00"}</span>
-          <span>{language === "ne" ? "१२:००" : "12:00"}</span>
-          <span>{tx(language, "Now")}</span>
-        </div>
-      </div>
-      <div className="chart-foot">
-        <span>
-          <i
-            className={
-              metric.color === "orange" ? "legend-dot orange" : "legend-dot"
-            }
-          />
-          {localizedName}
-        </span>
-        <span>{tx(language, "Updated just now")}</span>
+        {points.length > 1 && (
+          <Sparkline points={points} color={color} id={id} language={language} />
+        )}
       </div>
     </section>
   );
 }
 
-function PredictionPanel({ language }: { language: Language }) {
+function StatusPanel({
+  latest,
+  online,
+  language,
+}: {
+  latest?: Reading;
+  online: boolean;
+  language: Language;
+}) {
+  const status = !online
+    ? "NO SENSOR DATA"
+    : latest?.flood
+      ? "FLOOD DETECTED"
+      : "NORMAL";
   return (
-    <section className="prediction-panel" aria-labelledby="prediction-title">
+    <section className="prediction-panel" aria-live="polite">
       <div className="prediction-top">
         <div className="prediction-label">
-          <span className="pulse-dot" /> {tx(language, "LIVE PREDICTION")}
+          <span className="pulse-dot" /> {tx(language, "LIVE STATUS")}
         </div>
-        <span className="model-tag">
-          {tx(language, "MODEL CONFIDENCE")}{" "}
-          <strong>{language === "ne" ? "९४%" : "94%"}</strong>
-        </span>
       </div>
       <div className="prediction-content">
         <div className="prediction-copy">
           <div className="prediction-status">
             <span className="warning-icon">
-              <AlertTriangle size={23} />
+              {status === "NORMAL" ? <Check size={23} /> : <AlertTriangle size={23} />}
             </span>
-            <span>{tx(language, "HIGH FLOOD RISK")}</span>
+            <span>{tx(language, status)}</span>
           </div>
-          <h2 id="prediction-title">
-            {language === "ne" ? (
-              tx(language, "Flooding expected in 28–35 minutes")
-            ) : (
-              <>
-                Flooding expected
-                <br className="desktop-break" /> in <em>28–35 minutes</em>
-              </>
-            )}
-          </h2>
-          <p>
+          <h2>
             {tx(
               language,
-              "Water is rising rapidly across the North Fork basin. Low-lying areas should begin evacuation now.",
+              status === "FLOOD DETECTED"
+                ? "Move to higher ground now."
+                : status === "NORMAL"
+                  ? "River conditions are within safe limits."
+                  : "Waiting for the river sensor station.",
             )}
-          </p>
-        </div>
-        <div className="countdown">
-          <span>{tx(language, "ESTIMATED ARRIVAL")}</span>
-          <strong>{language === "ne" ? "००:३१" : "00:31"}</strong>
-          <small>{tx(language, "minutes")}</small>
+          </h2>
         </div>
       </div>
       <div className="prediction-bottom">
         <div>
-          <MapPin size={15} /> {tx(language, "North Fork Basin")}{" "}
-          <span className="divider-dot">·</span>{" "}
-          {tx(language, "Riverside district")}
-        </div>
-        <div className="prediction-update">
-          <Clock3 size={14} /> {tx(language, "Updated 42 seconds ago")}
+          <MapPin size={15} /> {tx(language, "Bhotekoshi")}
         </div>
       </div>
     </section>
@@ -321,7 +186,11 @@ function EvacuationRequests({
   requests,
   onUpdate,
   language,
+  now,
+  authorized,
 }: {
+  now: number;
+  authorized: boolean;
   requests: EvacuationRequest[];
   onUpdate: (id: number, status: RequestStatus) => void;
   language: Language;
@@ -330,6 +199,16 @@ function EvacuationRequests({
   const [filter, setFilter] = useState<
     "All requests" | "Pending" | "Dispatched" | "Resolved"
   >("All requests");
+  if (!authorized)
+    return (
+      <div className="requests-page">
+        <div className="empty-state">
+          <ShieldAlert size={22} />
+          <h2>{tx(language, "Dashboard key needed")}</h2>
+          <p>{tx(language, "Open this page with ?key= and your dashboard key.")}</p>
+        </div>
+      </div>
+    );
   const visible =
     filter === "All requests"
       ? requests
@@ -398,10 +277,7 @@ function EvacuationRequests({
                       <MapPin size={14} />
                       {tx(language, request.location)}
                     </span>
-                    <span>
-                      <UsersIcon /> {formatDigits(request.people, language)}{" "}
-                      {tx(language, request.people === 1 ? "person" : "people")}
-                    </span>
+                    {request.ip && <span>IP {request.ip}</span>}
                     {request.contact ? (
                       <a href={`tel:${request.contact.replace(/[^\d+]/g, "")}`}>
                         <Phone size={13} />
@@ -415,7 +291,8 @@ function EvacuationRequests({
                   </div>
                 </div>
                 <span className="request-time">
-                  {tx(language, request.time)}
+                  {formatDigits(Math.max(0, Math.floor((now - request.createdAt) / 60000)), language)}{" "}
+                  {tx(language, "min ago")}
                 </span>
               </div>
               <div className="request-actions">
@@ -472,14 +349,6 @@ function EvacuationRequests({
   );
 }
 
-function UsersIcon() {
-  return (
-    <span className="people-icon" aria-hidden="true">
-      ●●
-    </span>
-  );
-}
-
 export function FloodDashboard() {
   const [activePage, setActivePage] = useState<"dashboard" | "requests">(
     "dashboard",
@@ -492,18 +361,13 @@ export function FloodDashboard() {
         ? "रिभरवाच — बाढी पूर्वानुमान"
         : "Riverwatch — Flood Intelligence";
   }, [language]);
-  const [requests, setRequests] = useState(initialRequests);
   const [mobileNav, setMobileNav] = useState(false);
-  const pendingCount = useMemo(
-    () => requests.filter((request) => request.status === "Pending").length,
-    [requests],
-  );
-  const updateRequest = (id: number, status: RequestStatus) =>
-    setRequests((current) =>
-      current.map((request) =>
-        request.id === id ? { ...request, status } : request,
-      ),
-    );
+  const { now, authorized, readings, requests, connected, updateRequest } =
+    useDashboard();
+  const latest = readings.at(-1);
+  const online = connected && !!latest && now - latest.t < 15000;
+  const pendingCount = requests.filter((r) => r.status === "Pending").length;
+  const percent = (raw: number) => (raw / 4095) * 100;
 
   return (
     <div className="dashboard-shell">
@@ -525,13 +389,14 @@ export function FloodDashboard() {
           </button>
         </div>
         <div className="region-label">{tx(language, "MONITORING REGION")}</div>
+
         <button className="region-switch">
           <span className="region-pin">
             <MapPin size={15} />
           </span>
           <span>
-            <strong>{tx(language, "North Fork Basin")}</strong>
-            <small>{tx(language, "California, US")}</small>
+            <strong>{tx(language, "Bhotekoshi")}</strong>
+            <small>{tx(language, "Nepal")}</small>
           </span>
           <ChevronDown size={15} />
         </button>
@@ -565,36 +430,19 @@ export function FloodDashboard() {
             <span>{tx(language, "Evacuation requests")}</span>
             {pendingCount > 0 && (
               <span className="nav-count">
-                {language === "ne"
-                  ? ["०", "१", "२", "३", "४", "५", "६", "७", "८", "९"][
-                      pendingCount
-                    ]
-                  : pendingCount}
+                {formatDigits(pendingCount, language)}
               </span>
             )}
           </button>
         </nav>
         <div className="sidebar-spacer" />
+
         <div className="station-card">
           <span className="station-live">
-            <i /> {tx(language, "ALL STATIONS ONLINE")}
+            <i /> {tx(language, online ? "STATION ONLINE" : "STATION OFFLINE")}
           </span>
-          <strong>{language === "ne" ? "१२ / १२" : "12 / 12"}</strong>
+          <strong>{formatDigits(online ? "1 / 1" : "0 / 1", language)}</strong>
           <small>{tx(language, "Monitoring stations reporting")}</small>
-          <div className="station-bars">
-            <i />
-            <i />
-            <i />
-            <i />
-            <i />
-            <i />
-            <i />
-            <i />
-            <i />
-            <i />
-            <i />
-            <i />
-          </div>
         </div>
         <div className="user-profile">
           <div className="profile-avatar">JD</div>
@@ -614,6 +462,11 @@ export function FloodDashboard() {
       )}
       <main className="main-content">
         <header className="topbar">
+          <div className="text-xl font-title tracking-widest gap-6 font-bold flex items-center">
+            <Image src={SainikImg} width={40} height={40} alt="sainik logo" />
+            {tx(language, "SAINIK AWASIYA MAHAVIDYALAYA")}
+          </div>
+          <div></div>
           <div className="topbar-left">
             <button
               className="mobile-menu"
@@ -622,9 +475,7 @@ export function FloodDashboard() {
             >
               <Menu size={20} />
             </button>
-            <span className="breadcrumb">
-              {tx(language, "North Fork Basin")}
-            </span>
+            <span className="breadcrumb">{tx(language, "Bhotekoshi")}</span>
             <span className="breadcrumb-sep">/</span>
             <span className="breadcrumb-current">
               {tx(
@@ -637,7 +488,7 @@ export function FloodDashboard() {
           </div>
           <div className="topbar-right">
             <span className="system-status">
-              <i /> {tx(language, "SYSTEM OPERATIONAL")}
+              <i /> {tx(language, connected ? "SYSTEM OPERATIONAL" : "CONNECTION LOST")}
             </span>
             <button
               className="notification-button"
@@ -652,7 +503,13 @@ export function FloodDashboard() {
               {pendingCount > 0 && <i />}
             </button>
             <span className="topbar-date">
-              {tx(language, "MON, DEC 14")} <b>·</b> {tx(language, "12:42 PM")}
+              {now > 0 &&
+                new Date(now).toLocaleString(language === "ne" ? "ne-NP" : "en-GB", {
+                  timeZone: "Asia/Kathmandu",
+                  weekday: "short",
+                  hour: "2-digit",
+                  minute: "2-digit",
+                })}
             </span>
             <div
               className="language-switch"
@@ -684,10 +541,6 @@ export function FloodDashboard() {
           <div className="dashboard-page">
             <div className="page-intro">
               <div>
-                <span className="eyebrow">
-                  {tx(language, "MONDAY, DECEMBER 14, 2026")} <span>·</span>{" "}
-                  {tx(language, "12:42 PM PDT")}
-                </span>
                 <h1>{tx(language, "Flood Sensor Data")}</h1>
                 <p>
                   {tx(
@@ -696,12 +549,8 @@ export function FloodDashboard() {
                   )}
                 </p>
               </div>
-              <button className="date-select">
-                <span className="calendar-glyph">▦</span>{" "}
-                {tx(language, "Last 6 hours")} <ChevronDown size={15} />
-              </button>
             </div>
-            <PredictionPanel language={language} />
+            <StatusPanel latest={latest} online={online} language={language} />
             <div className="section-heading">
               <div>
                 <h2>{tx(language, "Water conditions")}</h2>
@@ -715,45 +564,56 @@ export function FloodDashboard() {
             </div>
             <div className="grid gap-4 grid-cols-2">
               <LevelChart
-                title="Water level"
-                name="Water level 01"
+                title="Water level 01"
+                id="level1"
+                values={readings.map((r) => percent(r.level1))}
+                max={100}
+                unit="%"
+                color="blue"
                 icon={Droplets}
                 language={language}
               />
               <LevelChart
-                title="Water level"
-                name="Water level 02"
+                title="Water level 02"
+                id="level2"
+                values={readings.map((r) => percent(r.level2))}
+                max={100}
+                unit="%"
+                color="orange"
                 icon={Droplets}
                 language={language}
               />
               <div className="col-span-2">
                 <LevelChart
                   title="Water flow"
-                  name="Water flow · Main channel"
+                  id="flow"
+                  values={readings.map((r) => r.flow)}
+                  max={6}
+                  unit="L/min"
+                  color="blue"
                   icon={Waves}
                   language={language}
                 />
               </div>
             </div>
-            <section className="basin-note">
-              <span>
-                <AlertTriangle size={17} />
-              </span>
-              <p>
-                <strong>{tx(language, "Action recommended")}</strong> —{" "}
-                {tx(
-                  language,
-                  "Activate evacuation protocols for low-lying areas along the North Fork.",
-                )}
-              </p>
-              <button onClick={() => setActivePage("requests")}>
-                {tx(language, "View requests")} <ArrowUpRight size={15} />
-              </button>
-            </section>
+            {online && latest?.flood && (
+              <section className="basin-note">
+                <span>
+                  <AlertTriangle size={17} />
+                </span>
+                <p>
+                  <strong>{tx(language, "Action recommended")}</strong> —{" "}
+                  {tx(language, "Evacuate low-lying areas near the river.")}
+                </p>
+                <button onClick={() => setActivePage("requests")}>
+                  {tx(language, "View requests")} <ArrowUpRight size={15} />
+                </button>
+              </section>
+            )}
             <footer className="page-footer">
               <span>{tx(language, "RIVERWATCH FLOOD INTELLIGENCE")}</span>
               <span>
-                {tx(language, "Data refreshes every 60 seconds")} <i />{" "}
+                {tx(language, "Data refreshes every 3 seconds")} <i />{" "}
                 {tx(language, "Secure operations network")}
               </span>
             </footer>
@@ -761,6 +621,8 @@ export function FloodDashboard() {
         ) : (
           <EvacuationRequests
             requests={requests}
+            now={now}
+            authorized={authorized}
             onUpdate={updateRequest}
             language={language}
           />

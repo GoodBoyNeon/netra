@@ -17,7 +17,7 @@ export const nepali: Record<string, string> = {
   "Water is rising rapidly across the North Fork basin. Low-lying areas should begin evacuation now.":
     "नर्थ फोर्क बेसिनमा पानीको सतह तीव्र रूपमा बढिरहेको छ। होचो भूभागका बासिन्दाले अहिले नै सुरक्षित स्थानतर्फ जान सुरु गर्नुहोस्।",
   "ESTIMATED ARRIVAL": "अनुमानित समय",
-  "North Fork Basin": "नर्थ फोर्क बेसिन",
+  Bhotekoshi: "भोटेकोशी",
   "Riverside district": "रिभरसाइड क्षेत्र",
   "Updated 42 seconds ago": "४२ सेकेन्डअघि अद्यावधिक",
   "FIELD OPERATIONS": "मैदानी कार्य",
@@ -87,4 +87,5 @@ export const nepali: Record<string, string> = {
   "14 min ago": "१४ मिनेटअघि",
   "21 min ago": "२१ मिनेटअघि",
   "32 min ago": "३२ मिनेटअघि",
+  "SAINIK AWASIYA MAHAVIDYALAYA": "सैनिक आवासीय महाविद्यालय",
 };
