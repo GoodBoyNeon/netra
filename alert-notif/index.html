@@ -1,0 +1,55 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Netra Flood Alert</title>
+  <link rel="manifest" href="/manifest.json">
+  <style>
+    body { font-family: system-ui, sans-serif; text-align: center; padding: 3rem 1rem; }
+    button { font-size: 1.2rem; padding: 1rem 1.5rem; }
+  </style>
+</head>
+<body>
+  <h1>Netra Flood Alert</h1>
+  <button id="btn">Enable alerts</button>
+  <p id="status"></p>
+
+  <script>
+    const btn = document.getElementById('btn');
+    const status = document.getElementById('status');
+
+    const toBytes = (b64) => {
+      const s = atob((b64 + '='.repeat((4 - b64.length % 4) % 4)).replace(/-/g, '+').replace(/_/g, '/'));
+      return Uint8Array.from(s, (c) => c.charCodeAt(0));
+    };
+
+    btn.onclick = async () => {
+      try {
+        if (!('serviceWorker' in navigator) || !('PushManager' in window)) {
+          throw new Error('Push not supported here. On iPhone: Share > Add to Home Screen, then open it from there.');
+        }
+        if (await Notification.requestPermission() !== 'granted') {
+          throw new Error('Notifications are blocked. Allow them in your browser settings.');
+        }
+        await navigator.serviceWorker.register('/sw.js');
+        const reg = await navigator.serviceWorker.ready;
+        const { publicKey } = await (await fetch('/api/subscribe')).json();
+        const sub = await reg.pushManager.subscribe({
+          userVisibleOnly: true,
+          applicationServerKey: toBytes(publicKey),
+        });
+        const res = await fetch('/api/subscribe', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify(sub),
+        });
+        if (!res.ok) throw new Error('Could not save subscription.');
+        status.textContent = 'Alerts enabled.';
+      } catch (e) {
+        status.textContent = e.message;
+      }
+    };
+  </script>
+</body>
+</html>
